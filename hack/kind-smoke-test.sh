@@ -8,6 +8,7 @@ IMAGE_REPOSITORY="${IMAGE_REPOSITORY:-logbook}"
 IMAGE_TAG="${IMAGE_TAG:-smoke}"
 TIMEOUT="${TIMEOUT:-120s}"
 CREATE_CLUSTER="${CREATE_CLUSTER:-false}"
+USE_PUBLISHED_IMAGE="${USE_PUBLISHED_IMAGE:-false}"
 
 cleanup() {
   if [[ "${CREATE_CLUSTER}" == "true" ]]; then
@@ -34,21 +35,29 @@ if [[ "${CREATE_CLUSTER}" == "true" ]]; then
   kind create cluster --name "${CLUSTER_NAME}" --wait "${TIMEOUT}"
 fi
 
-docker build \
-  --build-arg VERSION=smoke \
-  --build-arg COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
-  --build-arg DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  -t "${IMAGE_REPOSITORY}:${IMAGE_TAG}" .
+# For PRs, load the locally built image. For releases, leave the chart's
+# repository, tag and pull policy untouched so kind pulls the published image.
+image_overrides=()
+if [[ "${USE_PUBLISHED_IMAGE}" != "true" ]]; then
+  docker build \
+    --build-arg VERSION=smoke \
+    --build-arg COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
+    --build-arg DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -t "${IMAGE_REPOSITORY}:${IMAGE_TAG}" .
 
-kind load docker-image "${IMAGE_REPOSITORY}:${IMAGE_TAG}" --name "${CLUSTER_NAME}"
+  kind load docker-image "${IMAGE_REPOSITORY}:${IMAGE_TAG}" --name "${CLUSTER_NAME}"
+  image_overrides=(
+    --set "image.repository=${IMAGE_REPOSITORY}"
+    --set-string "image.tag=${IMAGE_TAG}"
+    --set "image.pullPolicy=Never"
+  )
+fi
 
 kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
 
 helm upgrade --install "${RELEASE_NAME}" ./helmchart \
   --namespace "${NAMESPACE}" \
-  --set "image.repository=${IMAGE_REPOSITORY}" \
-  --set "image.tag=${IMAGE_TAG}" \
-  --set "image.pullPolicy=Never" \
+  "${image_overrides[@]}" \
   --set "logbook.namespace=${NAMESPACE}" \
   --wait \
   --timeout "${TIMEOUT}"

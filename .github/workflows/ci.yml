@@ -55,6 +55,9 @@ jobs:
       - name: Render Helm chart
         run: helm template logbook ./helmchart
 
+      - name: Verify default Helm image matches release documentation
+        run: bash hack/test-helm-image.sh
+
   smoke:
     name: Smoke test in kind
     runs-on: ubuntu-latest

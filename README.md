@@ -19,13 +19,15 @@ Download a binary archive from [**Releases page**](https://github.com/sundi0331/
 ### Container
 Release images are published to GitHub Container Registry.
 ```sh
-docker pull ghcr.io/sundi0331/logbook:v1.2.3
-docker pull ghcr.io/sundi0331/logbook:1.2.3
+docker pull ghcr.io/sundi0331/logbook:v0.3.1
+docker pull ghcr.io/sundi0331/logbook:0.3.1
 ```
 
 ### Helm
+Check out the release tag so the chart and published container image match. By default, the chart deploys the matching release image from `ghcr.io/sundi0331/logbook` (using the version without the leading `v`); set `image.tag` (and optionally `image.repository`) to override it.
+
 ```sh
-git clone https://github.com/sundi0331/logbook.git
+git clone --branch v0.3.1 https://github.com/sundi0331/logbook.git
 cd logbook
 helm install RELEASE_NAME ./helmchart --namespace=INSTALL_NAMESPACE
 ```
@@ -78,14 +80,14 @@ Kubernetes Events may contain operationally sensitive object names, namespaces, 
 
 ## Release Procedure
 
-Releases are tag driven. Create and push a semantic version tag from the commit that should be released:
+Releases are tag driven. Before tagging, update `helmchart/Chart.yaml` (set `appVersion` to the release version without the leading `v` and increment the chart `version`), the container and Helm installation examples in this README, and run `bash hack/test-helm-image.sh VERSION` (for example, `0.3.1`). The release workflow rejects a mismatched chart or README before publishing. Create and push a semantic version tag from the validated commit:
 
 ```sh
 git tag -a v1.2.3 -m "v1.2.3"
 git push origin v1.2.3
 ```
 
-The Release workflow validates the `vMAJOR.MINOR.PATCH` tag, builds packaged binaries for Linux, macOS, and Windows, publishes a GitHub Release with `SHA256SUMS`, publishes GHCR release images, scans the image with Trivy, signs the published image digest once with cosign, and attaches a cosign-verifiable SPDX SBOM attestation. Manual workflow dispatch is for rerunning an existing tag release; it does not create new tags.
+The Release workflow validates the `vMAJOR.MINOR.PATCH` tag, builds packaged binaries for Linux, macOS, and Windows, publishes a GitHub Release with `SHA256SUMS`, publishes GHCR release images, scans the image with Trivy, signs the published image digest once with cosign, and attaches a cosign-verifiable SPDX SBOM attestation. Before publishing the GitHub Release, it also smoke-tests a Helm deployment that pulls the published image using the chart's default repository and tag. Manual workflow dispatch is for rerunning an existing tag release; it does not create new tags.
 
 ### Container image metadata
 
