@@ -84,6 +84,16 @@ jobs:
           echo "commit=${COMMIT}" >> "${GITHUB_OUTPUT}"
           echo "date=${DATE}" >> "${GITHUB_OUTPUT}"
 
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+
+      - name: Verify Helm release image
+        env:
+          IMAGE_VERSION: ${{ steps.metadata.outputs.image_version }}
+        run: |
+          helm lint ./helmchart
+          bash hack/test-helm-image.sh "${IMAGE_VERSION}"
+
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
@@ -245,6 +255,17 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             "${REGISTRY}/${IMAGE_NAME}@${DIGEST}"
 
+      - name: Setup kind
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: logbook-smoke
+          wait: 120s
+
+      - name: Smoke-test published Helm image
+        env:
+          USE_PUBLISHED_IMAGE: 'true'
+        run: bash hack/kind-smoke-test.sh
+
       - name: Write release notes
         env:
           VERSION: ${{ steps.metadata.outputs.version }}
@@ -260,6 +281,12 @@ jobs:
 
               docker pull ${IMAGE}:${VERSION}
               docker pull ${IMAGE}:${IMAGE_VERSION}
+
+          To install the matching Helm chart:
+
+              git clone --branch ${VERSION} https://github.com/${IMAGE_NAME}.git
+              cd logbook
+              helm install RELEASE_NAME ./helmchart --namespace=INSTALL_NAMESPACE
 
           Immutable image digest:
 

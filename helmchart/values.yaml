@@ -46,7 +46,8 @@ logbook:
 image:
   repository: ghcr.io/sundi0331/logbook
   pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
+  # Empty uses the release image tag from Chart.yaml appVersion.
+  # Set a non-empty tag to deploy a different image.
   tag: ""
 
 serviceAccount:
